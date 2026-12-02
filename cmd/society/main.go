@@ -8,6 +8,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"runtime"
+	"selforg-garden/analytics/turnlog"
 	"selforg-garden/pkg/society"
 	"time"
 )
@@ -22,6 +23,7 @@ func main() {
 	flag.IntVar(&cfg.Months, "months", cfg.Months, "months")
 	config := flag.String("config", "", "optional JSON with settings and teams")
 	output := flag.String("output", "", "write final snapshot and metrics to this file")
+	turnLog := flag.String("turn-log", "", "write per-turn CSV logs (turns.csv, agents.csv) into this folder")
 	flag.Parse()
 	if *config != "" {
 		b, e := os.ReadFile(*config)
@@ -46,6 +48,11 @@ func main() {
 	for !w.Done {
 		if e = w.Step(); e != nil {
 			fail(e)
+		}
+		if *turnLog != "" {
+			if e = turnlog.Append(*turnLog, w); e != nil {
+				fail(e)
+			}
 		}
 		steps++
 	}

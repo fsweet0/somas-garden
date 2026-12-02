@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"selforg-garden/analytics/turnlog"
 	"selforg-garden/pkg/society"
 )
 
@@ -34,6 +35,8 @@ type societyRun struct {
 	stop      bool
 	workers   []*strategyWorker
 	studyData *studyCache
+	// Report only the first turn-log failure so a read-only disk cannot flood stderr.
+	turnLogWarned bool
 }
 type frameIndex struct {
 	Index  int           `json:"index"`
@@ -277,6 +280,11 @@ func (s *societyRun) advance() error {
 	if e := s.World.Step(); e != nil {
 		s.failAdvance(e)
 		return e
+	}
+	// A logging failure must not stop the game; analytics simply loses that day.
+	if e := turnlog.Append(turnlog.GameDir(s.ID), s.World); e != nil && !s.turnLogWarned {
+		s.turnLogWarned = true
+		fmt.Fprintln(os.Stderr, "turn log:", e)
 	}
 	if s.World.Done {
 		s.Status = "complete"
