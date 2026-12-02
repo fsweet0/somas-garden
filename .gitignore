@@ -31,4 +31,4 @@ experiments/**/BLIGHT_PLOT_RESULTS.md
 experiments/agenttest/build-*/
 
 # Per-turn game logs written by analytics/turnlog.
-analytics/logs/
+**/analytics/logs/

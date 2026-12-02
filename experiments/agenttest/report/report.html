@@ -1,0 +1,1872 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Garden Ladder · agent test report</title>
+    <style>
+      :root {
+        --bg: #161512;
+        --panel: #24231f;
+        --panel-2: #2c2b26;
+        --line: #3a3833;
+        --text: #f1eee6;
+        --muted: #a9a397;
+        --faint: #6f6a60;
+        --accent: #5fae2e;
+        --accent-ink: #b6f08c;
+        --gold: #e8b64c;
+        --silver: #c9c6bd;
+        --bronze: #c8834a;
+        --win: #5fae2e;
+        --draw: #6f6a60;
+        --loss: #eb6263;
+        --c-best: #5fae2e;
+        --c-excellent: #94c95b;
+        --c-good: #a9a397;
+        --c-book: #b49a6a;
+        --c-inacc: #d28e05;
+        --c-mistake: #e76624;
+        --c-blunder: #eb6263;
+        --radius: 10px;
+        font-family:
+          ui-sans-serif,
+          -apple-system,
+          "Segoe UI",
+          Roboto,
+          "Helvetica Neue",
+          Arial,
+          sans-serif;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-size: 14px;
+        line-height: 1.45;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+
+      /* Hero */
+      .hero {
+        position: relative;
+        min-height: 260px;
+        background: #0e0d0b center right / cover no-repeat;
+        border-bottom: 1px solid var(--line);
+      }
+      .hero::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(
+          90deg,
+          rgba(14, 13, 11, 0.97) 0%,
+          rgba(14, 13, 11, 0.88) 38%,
+          rgba(14, 13, 11, 0.15) 75%,
+          rgba(14, 13, 11, 0.35) 100%
+        );
+      }
+      .hero-inner {
+        position: relative;
+        z-index: 1;
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 34px 28px 30px;
+        display: flex;
+        gap: 28px;
+        align-items: center;
+      }
+      .hero-avatar {
+        width: 112px;
+        height: 112px;
+        border-radius: 50%;
+        border: 3px solid var(--accent);
+        box-shadow: 0 0 0 6px rgba(95, 174, 46, 0.18);
+        object-fit: cover;
+        flex: none;
+      }
+      .eyebrow {
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--accent-ink);
+        font-weight: 700;
+      }
+      .hero h1 {
+        margin: 4px 0 6px;
+        font-size: 38px;
+        line-height: 1.1;
+        letter-spacing: -0.01em;
+      }
+      .hero .meta {
+        color: var(--muted);
+      }
+      .hero-stats {
+        display: flex;
+        gap: 14px;
+        margin-top: 18px;
+        flex-wrap: wrap;
+      }
+      .hstat {
+        background: rgba(36, 35, 31, 0.82);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        padding: 10px 16px;
+        min-width: 118px;
+        backdrop-filter: blur(4px);
+      }
+      .hstat b {
+        display: block;
+        font-size: 24px;
+        line-height: 1.1;
+      }
+      .hstat span {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .up {
+        color: var(--accent-ink);
+      }
+      .down {
+        color: #ff8f8f;
+      }
+
+      main {
+        max-width: 1280px;
+        margin: 0 auto;
+        padding: 22px 28px 60px;
+      }
+      .toolbar {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+      .toolbar label {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      select {
+        background: var(--panel);
+        color: var(--text);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 7px 10px;
+        font: inherit;
+      }
+
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+        gap: 18px;
+        align-items: start;
+      }
+      .warn {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        background: #3a2a12;
+        border: 1px solid #7a5512;
+        color: #ffd98a;
+        border-radius: var(--radius);
+        padding: 10px 14px;
+        margin-bottom: 16px;
+      }
+      .warn b {
+        color: #fff0cc;
+      }
+      .warn[hidden] {
+        display: none;
+      }
+      .tall {
+        grid-row: span 2;
+      }
+      @media (max-width: 1000px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .hero h1 {
+          font-size: 30px;
+        }
+      }
+      .panel {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        overflow: hidden;
+      }
+      .panel h2 {
+        margin: 0;
+        font-size: 15px;
+        letter-spacing: 0.01em;
+      }
+      .panel-head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 18px 10px;
+      }
+      .panel-head small {
+        color: var(--muted);
+      }
+      .span-2 {
+        grid-column: 1 / -1;
+      }
+
+      /* Playback */
+      .playback {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 18px 14px;
+        border-top: 1px solid var(--line);
+        background: var(--panel-2);
+      }
+      .play {
+        width: 38px;
+        height: 38px;
+        border-radius: 50%;
+        border: 0;
+        background: var(--accent);
+        color: #10200a;
+        font-size: 15px;
+        cursor: pointer;
+        flex: none;
+        display: grid;
+        place-items: center;
+      }
+      .play:hover {
+        filter: brightness(1.1);
+      }
+      input[type="range"] {
+        flex: 1;
+        accent-color: var(--accent);
+      }
+      .clock {
+        min-width: 190px;
+        text-align: right;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .clock b {
+        color: var(--text);
+        font-size: 13px;
+      }
+      .speed {
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 4px 8px;
+        cursor: pointer;
+        color: var(--muted);
+      }
+
+      /* Chart */
+      .chart-wrap {
+        position: relative;
+        padding: 4px 8px 0 4px;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .axis text {
+        fill: var(--muted);
+        font-size: 11px;
+      }
+      .gridline {
+        stroke: #33312c;
+        stroke-width: 1;
+      }
+      .sep {
+        stroke: #4a463f;
+        stroke-dasharray: 3 4;
+      }
+      .sep-label {
+        fill: var(--faint);
+        font-size: 10px;
+      }
+      .now-line {
+        stroke: var(--text);
+        stroke-opacity: 0.55;
+        stroke-width: 1;
+      }
+      .future {
+        opacity: 0.18;
+      }
+      .tip {
+        position: absolute;
+        pointer-events: none;
+        background: #11100e;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+        font-size: 12px;
+        min-width: 190px;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+        display: none;
+        z-index: 5;
+      }
+      .tip .t-head {
+        color: var(--muted);
+        margin-bottom: 4px;
+      }
+      .tip .t-row {
+        display: grid;
+        grid-template-columns: 10px 1fr auto auto;
+        gap: 6px;
+        align-items: center;
+      }
+      .tip .sw {
+        width: 10px;
+        height: 3px;
+        border-radius: 2px;
+      }
+      .tip .d {
+        color: var(--faint);
+        min-width: 34px;
+        text-align: right;
+      }
+
+      /* Leaderboard */
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      .lb th {
+        text-align: right;
+        font-size: 11px;
+        color: var(--muted);
+        font-weight: 600;
+        padding: 6px 10px;
+        border-bottom: 1px solid var(--line);
+        white-space: nowrap;
+      }
+      .lb th:nth-child(2) {
+        text-align: left;
+      }
+      .lb td {
+        padding: 8px 10px;
+        text-align: right;
+        border-bottom: 1px solid #2f2e29;
+        white-space: nowrap;
+      }
+      .lb tbody tr {
+        cursor: pointer;
+        transition: background 0.15s;
+      }
+      .lb tbody tr:hover {
+        background: #2b2a25;
+      }
+      .lb tr.sel {
+        background: #2f3a28;
+      }
+      .lb tr.tested td:first-child {
+        box-shadow: inset 3px 0 0 var(--accent);
+      }
+      .rank {
+        width: 34px;
+        text-align: center !important;
+        font-weight: 700;
+        color: var(--muted);
+      }
+      .rank.r1 {
+        color: var(--gold);
+      }
+      .rank.r2 {
+        color: var(--silver);
+      }
+      .rank.r3 {
+        color: var(--bronze);
+      }
+      .who {
+        text-align: left !important;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .av {
+        width: 34px;
+        height: 34px;
+        border-radius: 50%;
+        object-fit: cover;
+        border: 2px solid var(--c, #555);
+        flex: none;
+      }
+      .av.sm {
+        width: 22px;
+        height: 22px;
+        border-width: 1.5px;
+      }
+      .who b {
+        font-weight: 650;
+      }
+      .tag {
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        background: var(--accent);
+        color: #10200a;
+        padding: 1px 6px;
+        border-radius: 4px;
+      }
+      .rating {
+        font-size: 17px;
+        font-weight: 750;
+      }
+      .delta {
+        font-size: 11px;
+        display: block;
+      }
+      .wdl {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .wdl i {
+        font-style: normal;
+      }
+      .wdl .w {
+        color: var(--accent-ink);
+      }
+      .wdl .l {
+        color: #ff8f8f;
+      }
+      .form {
+        display: inline-flex;
+        gap: 3px;
+      }
+      .chip {
+        width: 18px;
+        height: 18px;
+        border-radius: 4px;
+        display: inline-grid;
+        place-items: center;
+        font-size: 10px;
+        font-weight: 800;
+        color: #161512;
+        background: #4a473f;
+      }
+      .chip.p1 {
+        background: var(--gold);
+      }
+      .chip.p2 {
+        background: var(--silver);
+      }
+      .chip.p3 {
+        background: var(--bronze);
+      }
+      .chip.empty {
+        background: transparent;
+        border: 1px dashed #4a473f;
+      }
+
+      /* Review */
+      .review {
+        padding: 4px 18px 18px;
+      }
+      .rev-top {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 14px;
+      }
+      .rev-top .av {
+        width: 54px;
+        height: 54px;
+      }
+      .acc {
+        margin-left: auto;
+        text-align: right;
+      }
+      .acc b {
+        font-size: 34px;
+        line-height: 1;
+        display: block;
+      }
+      .acc span {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .cls {
+        display: grid;
+        grid-template-columns: 30px 1fr auto 90px;
+        gap: 8px;
+        align-items: center;
+        padding: 5px 0;
+        border-bottom: 1px solid #2f2e29;
+      }
+      .sym {
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        font-weight: 900;
+        font-size: 11px;
+        color: #161512;
+      }
+      .bar {
+        height: 6px;
+        border-radius: 3px;
+        background: #34322d;
+        overflow: hidden;
+      }
+      .bar > div {
+        height: 100%;
+        border-radius: 3px;
+      }
+      .cls .n {
+        font-weight: 700;
+        min-width: 34px;
+        text-align: right;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 12px;
+        margin: 10px 0 0;
+      }
+      .moments {
+        margin-top: 16px;
+      }
+      .moments h3 {
+        font-size: 12px;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        color: var(--muted);
+        margin: 0 0 8px;
+      }
+      .mo {
+        display: grid;
+        grid-template-columns: 26px 1fr auto;
+        gap: 10px;
+        align-items: center;
+        padding: 7px 8px;
+        border-radius: 8px;
+        cursor: pointer;
+      }
+      .mo:hover {
+        background: #2b2a25;
+      }
+      .mo .when {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      /* Worlds */
+      .worlds {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 10px;
+        padding: 4px 18px 18px;
+      }
+      .wcard {
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        padding: 10px 12px;
+        cursor: pointer;
+        transition:
+          border-color 0.15s,
+          transform 0.15s;
+      }
+      .wcard:hover {
+        border-color: #5b574e;
+        transform: translateY(-1px);
+      }
+      .wcard.on {
+        border-color: var(--accent);
+      }
+      .wcard .wt {
+        display: flex;
+        justify-content: space-between;
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 8px;
+      }
+      .podium {
+        display: flex;
+        gap: 6px;
+        align-items: flex-end;
+      }
+      .podium .pl {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 3px;
+        font-size: 10px;
+        color: var(--muted);
+      }
+      .podium .blk {
+        width: 34px;
+        border-radius: 4px 4px 0 0;
+        display: grid;
+        place-items: center;
+        font-weight: 800;
+        color: #161512;
+        font-size: 11px;
+      }
+      .wres {
+        margin-top: 8px;
+        font-size: 12px;
+      }
+
+      /* Head to head */
+      .h2h {
+        padding: 4px 18px 18px;
+      }
+      .hrow {
+        display: grid;
+        grid-template-columns: 170px 1fr 120px;
+        gap: 12px;
+        align-items: center;
+        padding: 7px 0;
+        border-bottom: 1px solid #2f2e29;
+      }
+      .hrow .who {
+        font-size: 13px;
+      }
+      .stack {
+        display: flex;
+        height: 14px;
+        border-radius: 4px;
+        overflow: hidden;
+        gap: 2px;
+        background: transparent;
+      }
+      .stack div {
+        height: 100%;
+      }
+      .hrow .res {
+        text-align: right;
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .legend {
+        display: flex;
+        gap: 14px;
+        color: var(--muted);
+        font-size: 12px;
+        padding: 0 18px 8px;
+        flex-wrap: wrap;
+      }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .legend i {
+        width: 10px;
+        height: 10px;
+        border-radius: 2px;
+        display: inline-block;
+      }
+      .causes {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        margin: 14px 0 4px;
+      }
+      .cause {
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px 10px;
+      }
+      .cause b {
+        display: block;
+        font-size: 18px;
+      }
+      .cause span {
+        color: var(--muted);
+        font-size: 11px;
+      }
+      .speed-t td,
+      .speed-t th {
+        padding: 6px 10px;
+        text-align: right;
+        border-bottom: 1px solid #2f2e29;
+        font-size: 12px;
+      }
+      .speed-t th {
+        color: var(--muted);
+        font-weight: 600;
+      }
+      .speed-t td:first-child,
+      .speed-t th:first-child {
+        text-align: left;
+      }
+      .sbar {
+        position: relative;
+        height: 8px;
+        background: #34322d;
+        border-radius: 4px;
+        min-width: 120px;
+      }
+      .sbar > div {
+        position: absolute;
+        left: 0;
+        top: 0;
+        bottom: 0;
+        border-radius: 4px;
+      }
+      .sbar > i {
+        position: absolute;
+        top: -3px;
+        bottom: -3px;
+        width: 2px;
+        background: var(--c-blunder);
+      }
+      .ab {
+        padding: 4px 18px 18px;
+      }
+      .ab-head {
+        display: flex;
+        gap: 24px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin-bottom: 12px;
+      }
+      .ab-big {
+        font-size: 30px;
+        font-weight: 800;
+        line-height: 1;
+      }
+      .ab-row {
+        display: grid;
+        grid-template-columns: 70px 1fr 140px;
+        gap: 12px;
+        align-items: center;
+        height: 26px;
+      }
+      .ab-row .seed {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .ab-track {
+        position: relative;
+        height: 26px;
+      }
+      .ab-track .ln {
+        position: absolute;
+        top: 12px;
+        height: 3px;
+        border-radius: 2px;
+      }
+      .ab-track .dot {
+        position: absolute;
+        top: 7px;
+        width: 13px;
+        height: 13px;
+        border-radius: 50%;
+        margin-left: -6.5px;
+        border: 2px solid var(--panel);
+      }
+      .ab-row .v {
+        text-align: right;
+        font-size: 12px;
+      }
+      .verdict {
+        margin: 0 18px 10px;
+        padding: 10px 14px;
+        border-radius: 8px;
+        background: #2f3a28;
+        border: 1px solid #45603a;
+        font-weight: 600;
+      }
+      .verdict.neutral {
+        background: var(--panel-2);
+        border-color: var(--line);
+      }
+      .res-t th {
+        text-align: right;
+        font-size: 11px;
+        color: var(--muted);
+        font-weight: 600;
+        padding: 6px 10px;
+        border-bottom: 1px solid var(--line);
+        white-space: nowrap;
+      }
+      .res-t td {
+        text-align: right;
+        padding: 7px 10px;
+        border-bottom: 1px solid #2f2e29;
+        white-space: nowrap;
+      }
+      .res-t th:nth-child(2),
+      .res-t td:nth-child(2) {
+        text-align: left;
+      }
+      .res-t tr.tested td {
+        background: #2f3a28;
+      }
+      .sig {
+        font-size: 10px;
+        font-weight: 800;
+        padding: 1px 5px;
+        border-radius: 4px;
+        margin-left: 4px;
+      }
+      .sig.yes {
+        background: var(--accent);
+        color: #10200a;
+      }
+      .sig.no {
+        background: #3a3833;
+        color: var(--muted);
+      }
+      .notes {
+        color: var(--muted);
+        font-size: 12px;
+        margin-top: 22px;
+        line-height: 1.6;
+      }
+      .notes b {
+        color: var(--text);
+      }
+    </style>
+  </head>
+  <body>
+    <header class="hero" id="hero">
+      <div class="hero-inner">
+        <img class="hero-avatar" id="heroAvatar" alt="" />
+        <div>
+          <div class="eyebrow">Garden Ladder · agent test report</div>
+          <h1 id="heroTitle"></h1>
+          <div class="meta" id="heroMeta"></div>
+          <div class="hero-stats" id="heroStats"></div>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="warn" id="warn" hidden></div>
+      <div class="toolbar" id="toolbar"></div>
+      <div class="grid">
+        <section class="panel span-2" id="resPanel" hidden>
+          <div class="panel-head">
+            <h2>Results table</h2>
+            <small id="resSub">the tester's evaluation, as printed after the run</small>
+          </div>
+          <div id="verdict" class="verdict"></div>
+          <div style="overflow-x: auto"><table class="res-t" id="resTable"></table></div>
+        </section>
+        <section class="panel span-2" id="abPanel" hidden>
+          <div class="panel-head">
+            <h2 id="abTitle">Version comparison</h2>
+            <small id="abSub"></small>
+          </div>
+          <div class="ab" id="ab"></div>
+        </section>
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Rating over the run</h2>
+            <small id="chartSub"></small>
+          </div>
+          <div class="chart-wrap" id="chartWrap">
+            <svg id="chart" role="img" aria-label="Rating of each team by day"></svg>
+            <div class="tip" id="tip"></div>
+          </div>
+          <div class="playback">
+            <button class="play" id="play" aria-label="Play">▶</button>
+            <input type="range" id="scrub" min="0" value="0" aria-label="Day in run" />
+            <button class="speed" id="speed">1×</button>
+            <div class="clock num" id="clock"></div>
+          </div>
+        </section>
+        <section class="panel tall">
+          <div class="panel-head">
+            <h2>Game review</h2>
+            <small>click a team to review it</small>
+          </div>
+          <div class="review" id="review"></div>
+        </section>
+        <section class="panel">
+          <div class="panel-head">
+            <h2 id="h2hTitle">Head to head</h2>
+            <small>daily duels and worlds</small>
+          </div>
+          <div class="legend">
+            <span><i style="background: var(--win)"></i>won day</span
+            ><span><i style="background: var(--draw)"></i>drew</span
+            ><span><i style="background: var(--loss)"></i>lost day</span>
+          </div>
+          <div class="h2h" id="h2h"></div>
+        </section>
+        <section class="panel span-2">
+          <div class="panel-head">
+            <h2>Leaderboard</h2>
+            <small id="lbSub"></small>
+          </div>
+          <table class="lb">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Team</th>
+                <th>Rating</th>
+                <th>Peak</th>
+                <th>Daily duels W–D–L</th>
+                <th>Accuracy</th>
+                <th>Worlds won</th>
+                <th>Alive</th>
+                <th>Form</th>
+              </tr>
+            </thead>
+            <tbody id="lb"></tbody>
+          </table>
+        </section>
+        <section class="panel span-2">
+          <div class="panel-head">
+            <h2 id="speedTitle">Decision speed</h2>
+            <small id="speedSub"></small>
+          </div>
+          <div style="overflow-x: auto">
+            <table class="speed-t" id="speedTable"></table>
+          </div>
+        </section>
+        <section class="panel span-2">
+          <div class="panel-head">
+            <h2>Worlds</h2>
+            <small>click to zoom the chart</small>
+          </div>
+          <div class="worlds" id="worlds"></div>
+        </section>
+      </div>
+      <p class="notes" id="notes"></p>
+    </main>
+    <script>
+      const DATA = /*REPORT_DATA*/ null;
+      const IMG = /*REPORT_IMAGES*/ null;
+
+      const PALETTE = [
+        "#338ced",
+        "#e76624",
+        "#00a888",
+        "#d28e05",
+        "#e24d8b",
+        "#9887ef",
+        "#eb6263",
+      ];
+      const START = 1200,
+        K_DAY = 8,
+        K_WORLD = 24,
+        EPS = 1e-6;
+      // Same grades and accuracy as analytics/analyse.mjs (Harry's post-game
+      // leaderboard), so a team gets one accuracy figure across both tools.
+      const CLASSES = [
+        { key: "brilliant", label: "Brilliant", sym: "!!", color: "#26c2a3" },
+        { key: "great", label: "Great", sym: "!", color: "#5b9bd5" },
+        { key: "best", label: "Best", sym: "★", color: "var(--c-best)" },
+        { key: "excellent", label: "Excellent", sym: "✓", color: "var(--c-excellent)" },
+        { key: "good", label: "Good", sym: "✓", color: "var(--c-good)" },
+        { key: "book", label: "Book (all equal)", sym: "≡", color: "var(--c-book)" },
+        { key: "inaccuracy", label: "Inaccuracy", sym: "?!", color: "var(--c-inacc)" },
+        { key: "mistake", label: "Mistake", sym: "?", color: "var(--c-mistake)" },
+        { key: "blunder", label: "Blunder", sym: "??", color: "var(--c-blunder)" },
+      ];
+      const BOOK = CLASSES.find((c) => c.key === "book");
+
+      const $ = (id) => document.getElementById(id);
+      const esc = (s) =>
+        String(s).replace(
+          /[&<>"']/g,
+          (c) =>
+            ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+        );
+      const fmt = (x, d = 0) => (Number.isFinite(x) ? x.toFixed(d) : "—");
+      const signed = (x) => (x > 0 ? "+" : x < 0 ? "−" : "±") + Math.abs(Math.round(x));
+      const ordinal = (n) =>
+        n +
+        (["th", "st", "nd", "rd"][((n % 100) - 20) % 10] ||
+          ["th", "st", "nd", "rd"][n % 100] ||
+          "th");
+
+      const teams = DATA.teams.map((t, i) => ({
+        ...t,
+        i,
+        color: t.tested ? "#5fae2e" : PALETTE[(i - 1) % PALETTE.length],
+        img: IMG[t.policy] || IMG.challenger,
+      }));
+      const T = teams.length;
+      const tested = teams.findIndex((t) => t.tested);
+
+      let S = null; // computed state for the chosen scenario
+      let now = 0; // playback position (timeline index)
+      let selected = tested;
+      let zoom = null; // [from, to] timeline range or null
+
+      function compute(scenario) {
+        const worlds = scenario.worlds;
+        const timeline = []; // {w, d, month, day}
+        worlds.forEach((w, wi) =>
+          w.days.forEach((_, di) =>
+            timeline.push({
+              w: wi,
+              d: di,
+              month: w.months[di],
+              day: (di % DATA.days) + 1,
+            }),
+          ),
+        );
+        const N = timeline.length;
+        const ratings = new Array(N);
+        const r = new Array(T).fill(START);
+        const duel = teams.map(() => ({ w: 0, d: 0, l: 0 }));
+        const vs = teams.map(() => teams.map(() => ({ w: 0, d: 0, l: 0 })));
+        const cls = teams.map(() => ({}));
+        const acc = teams.map(() => ({ sum: 0, n: 0 }));
+        const accWorld = teams.map(() => worlds.map(() => ({ sum: 0, n: 0 })));
+        const dayClass = new Array(N);
+        const swings = [];
+        const duelAt = new Array(N),
+          clsAt = new Array(N),
+          accAt = new Array(N);
+        let cumW = [],
+          leaderW = -1;
+        const worldEnd = []; // timeline index of each world's last day
+        // Duel scale: the typical spread of daily gains (90th percentile of non-zero ranges).
+        const spreads = [];
+        worlds.forEach((w) =>
+          w.days.forEach((rows) => {
+            const p = rows.map((x) => x[0]);
+            const d = Math.max(...p) - Math.min(...p);
+            if (d > EPS) spreads.push(d);
+          }),
+        );
+        spreads.sort((a, b) => a - b);
+        const scale = spreads.length ? spreads[Math.floor(spreads.length * 0.9)] : 1;
+        let idx = 0;
+        worlds.forEach((w, wi) => {
+          w.days.forEach((rows, di) => {
+            const pts = rows.map((x) => x[0]);
+            const best = Math.max(...pts),
+              worst = Math.min(...pts);
+            const delta = new Array(T).fill(0);
+            for (let a = 0; a < T; a++)
+              for (let b = a + 1; b < T; b++) {
+                const win = pts[a] > pts[b] + EPS ? 1 : pts[a] < pts[b] - EPS ? 0 : 0.5;
+                // Margin-aware result: a narrow win counts for little, a big one for a lot.
+                const s = Math.max(0, Math.min(1, 0.5 + (pts[a] - pts[b]) / (2 * scale)));
+                const e = 1 / (1 + Math.pow(10, (r[b] - r[a]) / 400));
+                const k = K_DAY / (T - 1);
+                delta[a] += k * (s - e);
+                delta[b] -= k * (s - e);
+                const key = win === 1 ? ["w", "l"] : win === 0 ? ["l", "w"] : ["d", "d"];
+                duel[a][key[0]]++;
+                duel[b][key[1]]++;
+                vs[a][b][key[0]]++;
+                vs[b][a][key[1]]++;
+              }
+            // Cumulative score this world decides the leader (for "brilliant").
+            if (di === 0) {
+              cumW = new Array(T).fill(0);
+              leaderW = -1;
+            }
+            for (let t = 0; t < T; t++) cumW[t] += pts[t];
+            const leader = cumW.reduce((m, v, t) => (v > cumW[m] + EPS ? t : m), 0);
+            const spread = best - worst;
+            const second = [...pts].sort((x, y) => y - x)[1] ?? best;
+            const dc = [];
+            for (let t = 0; t < T; t++) {
+              let c;
+              const loss = spread < 1e-9 ? 0 : (best - pts[t]) / spread;
+              if (spread < 1e-9) c = "book";
+              else if (loss === 0) {
+                const tookLead = leader === t && di > 0 && leaderW !== t;
+                c = tookLead
+                  ? "brilliant"
+                  : (best - second) / spread >= 0.5
+                    ? "great"
+                    : "best";
+              } else if (loss < 0.15) c = "excellent";
+              else if (loss < 0.35) c = "good";
+              else if (loss < 0.6) c = "inaccuracy";
+              else if (loss < 0.85) c = "mistake";
+              else c = "blunder";
+              acc[t].sum += 100 * (1 - loss);
+              acc[t].n++;
+              accWorld[t][wi].sum += 100 * (1 - loss);
+              accWorld[t][wi].n++;
+              cls[t][c] = (cls[t][c] || 0) + 1;
+              dc.push(c);
+            }
+            for (let t = 0; t < T; t++) {
+              r[t] += delta[t];
+              if (Math.abs(delta[t]) > 0)
+                swings.push({
+                  t,
+                  idx,
+                  delta: delta[t],
+                  pts: pts[t],
+                  deaths: rows[t][6],
+                  excl: rows[t][5],
+                });
+            }
+            leaderW = leader;
+            dayClass[idx] = dc;
+            duelAt[idx] = duel.map((x) => ({ ...x }));
+            clsAt[idx] = cls.map((x) => ({ ...x }));
+            accAt[idx] = acc.map((x) => (x.n ? x.sum / x.n : NaN));
+            ratings[idx] = r.slice();
+            idx++;
+          });
+          // End-of-world result: every pair plays one game on final score.
+          const fin = w.final,
+            wd = new Array(T).fill(0);
+          for (let a = 0; a < T; a++)
+            for (let b = a + 1; b < T; b++) {
+              const s = fin[a] > fin[b] + EPS ? 1 : fin[a] < fin[b] - EPS ? 0 : 0.5;
+              const e = 1 / (1 + Math.pow(10, (r[b] - r[a]) / 400));
+              const k = K_WORLD / (T - 1);
+              wd[a] += k * (s - e);
+              wd[b] -= k * (s - e);
+            }
+          for (let t = 0; t < T; t++) r[t] += wd[t];
+          ratings[idx - 1] = r.slice();
+          worldEnd.push(idx - 1);
+        });
+        const place = worlds.map((w) =>
+          w.final.map((s) => 1 + w.final.filter((x) => x > s + EPS).length),
+        );
+        return {
+          worlds,
+          timeline,
+          N,
+          ratings,
+          duelAt,
+          clsAt,
+          accAt,
+          dayClass,
+          swings,
+          worldEnd,
+          place,
+          vs,
+          accWorld,
+        };
+      }
+
+      function worldsDoneAt(i) {
+        return S.worldEnd.filter((e) => e <= i).length;
+      }
+
+      function standings(i) {
+        const rt = S.ratings[i];
+        const order = teams.map((t) => t.i).sort((a, b) => rt[b] - rt[a] || a - b);
+        return order;
+      }
+
+      function peak(t, i) {
+        let m = START;
+        for (let k = 0; k <= i; k++) m = Math.max(m, S.ratings[k][t]);
+        return m;
+      }
+
+      function aliveAt(t, i) {
+        const { w, d } = S.timeline[i];
+        return S.worlds[w].days[d][t][1] / teams[t].copies;
+      }
+
+      // ---------- Rendering ----------
+      function renderHero() {
+        const t = teams[tested];
+        $("hero").style.backgroundImage = `url(${IMG.hero})`;
+        $("heroAvatar").src = t.img;
+        $("heroTitle").textContent = t.name;
+        const seeds =
+          DATA.seeds > 1
+            ? `${DATA.seeds} worlds (seeds ${DATA.firstSeed}–${DATA.firstSeed + DATA.seeds - 1})`
+            : `seed ${DATA.firstSeed}`;
+        $("heroMeta").textContent =
+          `Tested against ${T - 1} built-in teams · ${seeds} · ${DATA.months} month${DATA.months > 1 ? "s" : ""} × ${DATA.days} days · ${DATA.plots} plots`;
+        const last = S.N - 1,
+          order = standings(last),
+          rank = order.indexOf(tested) + 1;
+        const firsts = S.place.filter((p) => p[tested] === 1).length;
+        const rt = S.ratings[last][tested],
+          acc = S.accAt[last][tested];
+        const lead =
+          rank === 1 ? rt - S.ratings[last][order[1]] : rt - S.ratings[last][order[0]];
+        $("heroStats").innerHTML = [
+          [
+            `${ordinal(rank)} <small style="font-size:14px;color:var(--muted)">of ${T}</small>`,
+            "final ladder place",
+          ],
+          [
+            `${fmt(rt)} <small class="${rt >= START ? "up" : "down"}" style="font-size:13px">${signed(rt - START)}</small>`,
+            "rating (start 1200)",
+          ],
+          [
+            `<span class="${lead >= 0 ? "up" : "down"}">${signed(lead)}</span>`,
+            rank === 1
+              ? `ahead of ${esc(teams[order[1]].name)}`
+              : `behind ${esc(teams[order[0]].name)}`,
+          ],
+          [`${firsts}/${S.worlds.length}`, "worlds won"],
+          [`${fmt(acc, 1)}%`, "accuracy"],
+        ]
+          .map(([b, s]) => `<div class="hstat num"><b>${b}</b><span>${s}</span></div>`)
+          .join("");
+      }
+
+      function renderWarning() {
+        const skips = teams.map((t) => 0);
+        for (const s of DATA.scenarios)
+          for (const w of s.worlds) (w.timeouts || []).forEach((n, t) => (skips[t] += n));
+        const bad = teams.filter((t) => skips[t.i] > 0);
+        if (!bad.length) {
+          $("warn").hidden = true;
+          return;
+        }
+        $("warn").hidden = false;
+        $("warn").innerHTML =
+          `<span>⚠</span><div><b>Some decisions were skipped for running over the time limit.</b> ${bad.map((t) => `${esc(t.name)}: ${skips[t.i]}`).join(" · ")}. A skipped eating phase can starve an agent, so these results may understate those teams. Re-run on a quieter machine (close other simulations) before drawing conclusions.</div>`;
+      }
+
+      function renderToolbar() {
+        if (DATA.scenarios.length < 2) {
+          $("toolbar").style.display = "none";
+          return;
+        }
+        $("toolbar").innerHTML =
+          `<label for="scen">Setting</label><select id="scen">${DATA.scenarios.map((s, i) => `<option value="${i}">${esc(s.label || "default")}</option>`).join("")}</select>`;
+        $("scen").onchange = (e) => load(+e.target.value);
+      }
+
+      const W = 860,
+        H = 380,
+        M = { l: 46, r: 132, t: 26, b: 28 };
+      function renderChart() {
+        const svg = $("chart");
+        const [from, to] = zoom || [0, S.N - 1];
+        let lo = Infinity,
+          hi = -Infinity;
+        for (let i = from; i <= to; i++)
+          for (const v of S.ratings[i]) {
+            lo = Math.min(lo, v);
+            hi = Math.max(hi, v);
+          }
+        const pad = Math.max(8, (hi - lo) * 0.08);
+        lo = Math.floor((lo - pad) / 10) * 10;
+        hi = Math.ceil((hi + pad) / 10) * 10;
+        const x = (i) =>
+          M.l + (to === from ? 0 : (i - from) / (to - from)) * (W - M.l - M.r);
+        const y = (v) => M.t + (1 - (v - lo) / (hi - lo)) * (H - M.t - M.b);
+        let g = `<g class="axis">`;
+        const step = niceStep((hi - lo) / 5);
+        for (let v = Math.ceil(lo / step) * step; v <= hi; v += step)
+          g += `<line class="gridline" x1="${M.l}" x2="${W - M.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${M.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+        g += `</g>`;
+        // World separators
+        let sep = "";
+        let startIdx = 0;
+        S.worlds.forEach((w, wi) => {
+          const end = S.worldEnd[wi];
+          if (end >= from && startIdx <= to) {
+            const xs = x(Math.max(startIdx, from));
+            if (startIdx > from)
+              sep += `<line class="sep" x1="${xs}" x2="${xs}" y1="${M.t - 6}" y2="${H - M.b}"/>`;
+            const span = x(Math.min(end, to)) - xs;
+            if (span > 34)
+              sep += `<text class="sep-label" x="${xs + 4}" y="${M.t - 10}">seed ${w.seed}</text>`;
+          }
+          startIdx = end + 1;
+        });
+        // Lines: past solid, future faded. Tested agent drawn last (on top).
+        const drawOrder = teams
+          .map((t) => t.i)
+          .filter((i) => i !== tested)
+          .concat([tested]);
+        const stepPx = Math.max(1, Math.floor((to - from) / 900));
+        let lines = "";
+        for (const t of drawOrder) {
+          const pts = [];
+          for (let i = from; i <= to; i += stepPx) pts.push([i, S.ratings[i][t]]);
+          if (pts[pts.length - 1][0] !== to) pts.push([to, S.ratings[to][t]]);
+          const path = (arr) =>
+            arr
+              .map(
+                (p, k) => (k ? "L" : "M") + x(p[0]).toFixed(1) + " " + y(p[1]).toFixed(1),
+              )
+              .join("");
+          const past = pts.filter((p) => p[0] <= now),
+            future = pts.filter((p) => p[0] >= now);
+          if (now > from && now < to) {
+            past.push([now, S.ratings[now][t]]);
+            future.unshift([now, S.ratings[now][t]]);
+          }
+          const wdt = t === tested ? 3 : t === selected ? 2.4 : 1.6;
+          const op = t === tested || t === selected ? 1 : 0.85;
+          if (past.length > 1)
+            lines += `<path d="${path(past)}" fill="none" stroke="${teams[t].color}" stroke-width="${wdt}" stroke-linejoin="round" stroke-linecap="round" opacity="${op}"/>`;
+          if (future.length > 1)
+            lines += `<path class="future" d="${path(future)}" fill="none" stroke="${teams[t].color}" stroke-width="${wdt}" stroke-linejoin="round"/>`;
+        }
+        // Now marker and end labels (avatars) at the playback position.
+        const at = Math.min(Math.max(now, from), to);
+        const nx = x(at);
+        let mark = `<line class="now-line" x1="${nx}" x2="${nx}" y1="${M.t - 4}" y2="${H - M.b}"/>`;
+        const labels = teams
+          .map((t) => ({ t: t.i, v: S.ratings[at][t.i], y: y(S.ratings[at][t.i]) }))
+          .sort((a, b) => a.y - b.y);
+        const gap = 25;
+        for (let k = 1; k < labels.length; k++)
+          labels[k].y = Math.max(labels[k].y, labels[k - 1].y + gap);
+        const overflow = labels.length ? labels[labels.length - 1].y - (H - M.b) : 0;
+        if (overflow > 0) for (const l of labels) l.y -= overflow;
+        for (let k = labels.length - 2; k >= 0; k--)
+          labels[k].y = Math.min(labels[k].y, labels[k + 1].y - gap);
+        const lx = W - M.r + 14;
+        for (const l of labels) {
+          const t = teams[l.t];
+          mark += `<circle cx="${nx}" cy="${y(l.v)}" r="${l.t === tested ? 5 : 4}" fill="${t.color}" stroke="#24231f" stroke-width="2"/>`;
+          mark += `<line x1="${nx + 5}" x2="${lx - 2}" y1="${y(l.v)}" y2="${l.y}" stroke="${t.color}" stroke-opacity="${nx < W - M.r - 4 ? 0.22 : 0.5}"/>`;
+          mark += `<clipPath id="cp${l.t}"><circle cx="${lx + 10}" cy="${l.y}" r="10"/></clipPath><image href="${t.img}" x="${lx}" y="${l.y - 10}" width="20" height="20" clip-path="url(#cp${l.t})"/><circle cx="${lx + 10}" cy="${l.y}" r="10.5" fill="none" stroke="${t.color}" stroke-width="1.5"/>`;
+          mark += `<text x="${lx + 26}" y="${l.y + 4}" font-size="12" fill="var(--text)" font-weight="${l.t === tested ? 700 : 500}" class="num">${fmt(l.v)}</text>`;
+        }
+        svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+        svg.innerHTML =
+          g +
+          sep +
+          lines +
+          mark +
+          `<rect id="hit" x="${M.l}" y="${M.t}" width="${W - M.l - M.r}" height="${H - M.t - M.b}" fill="transparent"/>`;
+        $("chartSub").textContent = zoom
+          ? `seed ${S.worlds[S.timeline[from].w].seed} · click the card again to zoom out`
+          : `${S.worlds.length} world${S.worlds.length > 1 ? "s" : ""} · ${S.N} days`;
+        const hit = $("hit");
+        hit.onmousemove = (ev) => {
+          const box = svg.getBoundingClientRect();
+          const px = ((ev.clientX - box.left) / box.width) * W;
+          const i = Math.round(from + ((px - M.l) / (W - M.l - M.r)) * (to - from));
+          showTip(
+            Math.max(from, Math.min(to, i)),
+            ev,
+            box,
+            x(Math.max(from, Math.min(to, i))),
+          );
+        };
+        hit.onmouseleave = () => {
+          $("tip").style.display = "none";
+          const c = $("cross");
+          if (c) c.remove();
+        };
+        hit.onclick = (ev) => {
+          const box = svg.getBoundingClientRect();
+          const px = ((ev.clientX - box.left) / box.width) * W;
+          setNow(Math.round(from + ((px - M.l) / (W - M.l - M.r)) * (to - from)));
+        };
+      }
+
+      function niceStep(raw) {
+        const p = Math.pow(10, Math.floor(Math.log10(raw)));
+        const n = raw / p;
+        return (n < 1.5 ? 1 : n < 3 ? 2 : n < 7 ? 5 : 10) * p;
+      }
+
+      function showTip(i, ev, box, sx) {
+        const svg = $("chart");
+        let c = $("cross");
+        if (!c) {
+          c = document.createElementNS("http://www.w3.org/2000/svg", "line");
+          c.id = "cross";
+          c.setAttribute("stroke", "#a9a397");
+          c.setAttribute("stroke-dasharray", "2 3");
+          svg.insertBefore(c, $("hit"));
+        }
+        c.setAttribute("x1", sx);
+        c.setAttribute("x2", sx);
+        c.setAttribute("y1", M.t);
+        c.setAttribute("y2", H - M.b);
+        const tl = S.timeline[i],
+          prev = i > 0 ? S.ratings[i - 1] : new Array(T).fill(START);
+        const order = standings(i);
+        const tip = $("tip");
+        tip.innerHTML =
+          `<div class="t-head">Seed ${S.worlds[tl.w].seed} · month ${tl.month} · day ${tl.day}</div>` +
+          order
+            .map((t, k) => {
+              const d = S.ratings[i][t] - prev[t];
+              return `<div class="t-row"><i class="sw" style="background:${teams[t].color}"></i><span${t === tested ? ' style="font-weight:700"' : ""}>${k + 1}. ${esc(teams[t].name)}</span><span class="num">${fmt(S.ratings[i][t])}</span><span class="d num ${d > 0.05 ? "up" : d < -0.05 ? "down" : ""}">${Math.abs(d) < 0.05 ? "" : (d > 0 ? "+" : "−") + Math.abs(d).toFixed(1)}</span></div>`;
+            })
+            .join("");
+        tip.style.display = "block";
+        const wrap = $("chartWrap").getBoundingClientRect();
+        let left = ev.clientX - wrap.left + 14;
+        if (left + 220 > wrap.width) left = ev.clientX - wrap.left - 234;
+        tip.style.left = left + "px";
+        tip.style.top = Math.max(4, ev.clientY - wrap.top - 40) + "px";
+      }
+
+      let lastOrder = null;
+      function renderLeaderboard() {
+        const order = standings(now);
+        const done = worldsDoneAt(now);
+        const tb = $("lb");
+        const before = new Map(
+          [...tb.children].map((tr) => [tr.dataset.t, tr.getBoundingClientRect().top]),
+        );
+        const startOfWorld =
+          S.worldEnd[S.timeline[now].w] - S.worlds[S.timeline[now].w].days.length + 1;
+        const base =
+          startOfWorld > 0 ? S.ratings[startOfWorld - 1] : new Array(T).fill(START);
+        tb.innerHTML = order
+          .map((t, k) => {
+            const tm = teams[t],
+              rt = S.ratings[now][t],
+              du = S.duelAt[now][t];
+            const d = rt - base[t];
+            const wins = S.place.slice(0, done).filter((p) => p[t] === 1).length;
+            const form = [];
+            for (let w = Math.max(0, done - 5); w < done; w++) {
+              const p = S.place[w][t];
+              form.push(
+                `<span class="chip p${p}" title="seed ${S.worlds[w].seed}: ${ordinal(p)}">${p}</span>`,
+              );
+            }
+            while (form.length < Math.min(5, S.worlds.length))
+              form.push(`<span class="chip empty"></span>`);
+            const acc = S.accAt[now][t];
+            return `<tr data-t="${t}" class="${tm.tested ? "tested" : ""} ${t === selected ? "sel" : ""}">
+      <td class="rank r${k + 1}">${k + 1}</td>
+      <td><div class="who"><img class="av" src="${tm.img}" style="--c:${tm.color}" alt=""><b>${esc(tm.name)}</b>${tm.tested ? '<span class="tag">TESTED</span>' : ""}</div></td>
+      <td class="num"><span class="rating">${fmt(rt)}</span><span class="delta ${d > 0.5 ? "up" : d < -0.5 ? "down" : ""}">${signed(d)} this world</span></td>
+      <td class="num">${fmt(peak(t, now))}</td>
+      <td class="num wdl"><i class="w">${du.w}</i> – <i>${du.d}</i> – <i class="l">${du.l}</i></td>
+      <td class="num">${fmt(acc, 1)}%</td>
+      <td class="num">${wins}/${done}</td>
+      <td class="num">${fmt(100 * aliveAt(t, now))}%</td>
+      <td><span class="form">${form.join("")}</span></td></tr>`;
+          })
+          .join("");
+        // Animate rank changes (FLIP).
+        for (const tr of tb.children) {
+          tr.onclick = () => {
+            selected = +tr.dataset.t;
+            renderAll(false);
+          };
+          const old = before.get(tr.dataset.t);
+          if (old !== undefined) {
+            const dy = old - tr.getBoundingClientRect().top;
+            if (Math.abs(dy) > 1) {
+              tr.style.transform = `translateY(${dy}px)`;
+              tr.style.transition = "none";
+              requestAnimationFrame(() => {
+                tr.style.transition = "transform .45s cubic-bezier(.2,.8,.2,1)";
+                tr.style.transform = "";
+              });
+            }
+          }
+        }
+        $("lbSub").textContent =
+          `as of seed ${S.worlds[S.timeline[now].w].seed}, month ${S.timeline[now].month}, day ${S.timeline[now].day} · ${done}/${S.worlds.length} worlds finished`;
+      }
+
+      function renderReview() {
+        const t = selected,
+          tm = teams[t];
+        const c = S.clsAt[now][t];
+        const total = Object.values(c).reduce((a, b) => a + b, 0) || 1;
+        const rows = CLASSES.map((k) => {
+          const n = c[k.key] || 0;
+          return `<div class="cls"><span class="sym" style="background:${k.color}">${k.sym}</span><span>${k.label}</span><span class="n num">${n}</span><div class="bar"><div style="width:${(100 * n) / total}%;background:${k.color}"></div></div></div>`;
+        }).join("");
+        // Key moments up to now: biggest rating swings plus deaths.
+        const moments = S.swings
+          .filter((s) => s.t === t && s.idx <= now)
+          .sort((a, b) => b.deaths - a.deaths || Math.abs(b.delta) - Math.abs(a.delta))
+          .slice(0, 6);
+        const mo =
+          moments
+            .map((s) => {
+              const tl = S.timeline[s.idx],
+                cl = S.dayClass[s.idx][t];
+              const k = CLASSES.find((x) => x.key === cl);
+              const row = S.worlds[tl.w].days[tl.d][t],
+                why = [];
+              if (row[C.breaches])
+                why.push(
+                  `${row[C.breaches]} quota breach${row[C.breaches] > 1 ? "es" : ""}`,
+                );
+              if (row[C.sanctions]) why.push(`${row[C.sanctions]} sanctioned`);
+              if (row[C.blighted]) why.push(`blight hit ${row[C.blighted]}`);
+              if (row[C.hungry]) why.push(`${row[C.hungry]} hungry`);
+              if (row[C.given]) why.push(`gave ${row[C.given]} carrots`);
+              const head = s.deaths
+                ? `${s.deaths} agent${s.deaths > 1 ? "s" : ""} died`
+                : s.excl
+                  ? `${s.excl} exclusion${s.excl > 1 ? "s" : ""}`
+                  : s.delta > 0
+                    ? `out-scored the field (+${fmt(s.pts, 2)} pts)`
+                    : `fell behind the field (+${fmt(s.pts, 2)} pts)`;
+              const what =
+                head +
+                (why.length ? ` <span class="when">· ${why.join(", ")}</span>` : "");
+              return `<div class="mo" data-i="${s.idx}"><span class="sym" style="background:${k.color}">${k.sym}</span><div><div>${what}</div><div class="when">seed ${S.worlds[tl.w].seed} · month ${tl.month} · day ${tl.day}</div></div><span class="num ${s.delta > 0 ? "up" : "down"}">${signed(s.delta)}</span></div>`;
+            })
+            .join("") || `<p class="hint">No rating swings yet.</p>`;
+        $("review").innerHTML =
+          `<div class="rev-top"><img class="av" src="${tm.img}" style="--c:${tm.color}" alt=""><div><b style="font-size:16px">${esc(tm.name)}</b><div class="hint" style="margin:0">${tm.tested ? "tested agent" : "built-in team"} · ${tm.copies} agents</div></div><div class="acc"><b class="num">${fmt(S.accAt[now][t], 1)}%</b><span>accuracy</span></div></div>${rows}
+    ${causesHTML(t)}
+    <p class="hint">Each day is graded on where this team's score gain fell between the best and worst team that day, using the same rules as <code>analytics/analyse.mjs</code>: accuracy is the average of 100 × (1 − that shortfall). Brilliant means it had the best day and took the lead. Key moments add what caused each swing.</p>
+    <div class="moments"><h3>Key moments</h3>${mo}</div>`;
+        for (const el of $("review").querySelectorAll(".mo"))
+          el.onclick = () => setNow(+el.dataset.i);
+      }
+
+      // Column indexes of a day row (older reports have only the first seven).
+      const C = Object.fromEntries(
+        (
+          DATA.columns || [
+            "points",
+            "alive",
+            "food",
+            "harvested",
+            "eaten",
+            "excluded",
+            "deaths",
+          ]
+        ).map((c, i) => [c, i]),
+      );
+
+      function causesHTML(t) {
+        if (C.breaches === undefined) return "";
+        const tot = {
+          breaches: 0,
+          sanctions: 0,
+          given: 0,
+          hungry: 0,
+          blighted: 0,
+          deaths: 0,
+        };
+        for (let i = 0; i <= now; i++) {
+          const tl = S.timeline[i],
+            row = S.worlds[tl.w].days[tl.d][t];
+          for (const k in tot) tot[k] += row[C[k]] || 0;
+        }
+        const cell = (v, l) =>
+          `<div class="cause num"><b>${fmt(v)}</b><span>${l}</span></div>`;
+        return `<div class="causes">${cell(tot.breaches, "quota breaches")}${cell(tot.sanctions, "sanctions received")}${cell(tot.given, "carrots given away")}${cell(tot.hungry, "hungry agent-days")}${cell(tot.blighted, "agent-days under blight")}${cell(tot.deaths, "deaths")}</div>`;
+      }
+
+      function renderSpeed() {
+        const t = selected,
+          budget = DATA.budgetMs || 0;
+        const agg = {};
+        for (const w of S.worlds)
+          for (const [ph, v] of Object.entries((w.timing || {})[t] || {})) {
+            const a = agg[ph] || (agg[ph] = { calls: 0, sum: 0, max: 0, slow: 0 });
+            a.calls += v.calls;
+            a.sum += v.meanMs * v.calls;
+            a.max = Math.max(a.max, v.maxMs);
+            a.slow += v.slow;
+          }
+        const phases = Object.keys(agg);
+        $("speedTitle").textContent = `Decision speed · ${teams[t].name}`;
+        if (!phases.length) {
+          $("speedTable").innerHTML =
+            `<tr><td class="hint">No timing data in this report.</td></tr>`;
+          $("speedSub").textContent = "";
+          return;
+        }
+        const order = [
+          "placement",
+          "harvest_order",
+          "harvest",
+          "pledges",
+          "proposals",
+          "voting",
+          "transfers",
+          "eating",
+          "close",
+          "month_end",
+        ];
+        phases.sort(
+          (a, b) =>
+            order.indexOf(a) +
+            99 * (order.indexOf(a) < 0) -
+            (order.indexOf(b) + 99 * (order.indexOf(b) < 0)),
+        );
+        const scale = Math.max(budget, ...phases.map((p) => agg[p].max)) || 1;
+        const skips = S.worlds.reduce((n, w) => n + ((w.timeouts || [])[t] || 0), 0);
+        $("speedSub").textContent =
+          `time budget ${budget} ms per decision · ${skips} skipped for the limit`;
+        $("speedTable").innerHTML =
+          `<tr><th>Phase</th><th>Decisions</th><th>Mean</th><th>Slowest</th><th style="text-align:left">Slowest vs budget</th><th>Over half budget</th></tr>` +
+          phases
+            .map((p) => {
+              const a = agg[p],
+                mean = a.sum / a.calls,
+                col =
+                  a.max > budget
+                    ? "var(--c-blunder)"
+                    : a.max > budget / 2
+                      ? "var(--c-inacc)"
+                      : "var(--accent)";
+              return `<tr><td>${esc(p.replace("_", " "))}</td><td class="num">${a.calls}</td><td class="num">${fmt(mean, 2)} ms</td><td class="num">${fmt(a.max, 1)} ms</td><td><div class="sbar"><div style="width:${Math.min(100, (100 * a.max) / scale)}%;background:${col}"></div>${budget ? `<i style="left:${(100 * budget) / scale}%" title="budget"></i>` : ""}</div></td><td class="num">${a.slow}</td></tr>`;
+            })
+            .join("");
+      }
+
+      const T95 = [
+        NaN,
+        12.706,
+        4.303,
+        3.182,
+        2.776,
+        2.571,
+        2.447,
+        2.365,
+        2.306,
+        2.262,
+        2.228,
+        2.201,
+        2.179,
+        2.16,
+        2.145,
+        2.131,
+        2.12,
+        2.11,
+        2.101,
+        2.093,
+        2.086,
+      ];
+      function renderAB(scenarioIndex) {
+        const B = DATA.baseline;
+        if (!B) {
+          $("abPanel").hidden = true;
+          return;
+        }
+        const cur = DATA.scenarios[scenarioIndex];
+        const base = B.scenarios.find((s) => s.label === cur.label) || B.scenarios[0];
+        const bySeed = new Map(base.worlds.map((w) => [w.seed, w]));
+        const bt = B.teams.findIndex((t) => t.tested);
+        const pairs = cur.worlds
+          .filter((w) => bySeed.has(w.seed))
+          .map((w) => {
+            const b = bySeed.get(w.seed);
+            const place = (ws, i) =>
+              1 + ws.final.filter((x) => x > ws.final[i] + 1e-9).length;
+            return {
+              seed: w.seed,
+              a: w.final[tested],
+              b: b.final[bt],
+              aAlive: w.alive[tested],
+              bAlive: b.alive[bt],
+              aPlace: place(w, tested),
+              bPlace: place(b, bt),
+            };
+          });
+        $("abPanel").hidden = false;
+        $("abTitle").textContent = `${teams[tested].name} vs ${B.agent}`;
+        if (!pairs.length) {
+          $("ab").innerHTML =
+            `<p class="hint">No seeds in common with the comparison run.</p>`;
+          return;
+        }
+        const d = pairs.map((p) => p.a - p.b),
+          n = d.length,
+          mean = d.reduce((a, b) => a + b, 0) / n;
+        const sd =
+          n > 1 ? Math.sqrt(d.reduce((a, x) => a + (x - mean) ** 2, 0) / (n - 1)) : 0;
+        const ci = n > 1 ? ((T95[n - 1] || 2.0) * sd) / Math.sqrt(n) : NaN;
+        const better = d.filter((x) => x > 1e-9).length,
+          sig = Number.isFinite(ci) && Math.abs(mean) > ci;
+        const identical = d.every((x) => Math.abs(x) < 1e-9);
+        const avg = (k) => pairs.reduce((a, p) => a + p[k], 0) / n;
+        $("abSub").textContent =
+          `${n} matched seed${n > 1 ? "s" : ""} · score is the tester's team mean`;
+        const lo = Math.min(...pairs.flatMap((p) => [p.a, p.b])),
+          hi = Math.max(...pairs.flatMap((p) => [p.a, p.b]));
+        const X = (v) => (hi === lo ? 50 : 4 + (92 * (v - lo)) / (hi - lo));
+        const rows = pairs
+          .map((p) => {
+            const up = p.a >= p.b,
+              l = Math.min(X(p.a), X(p.b)),
+              r = Math.max(X(p.a), X(p.b));
+            return `<div class="ab-row"><span class="seed num">seed ${p.seed}</span><div class="ab-track"><div class="ln" style="left:${l}%;width:${r - l}%;background:${up ? "var(--win)" : "var(--loss)"};opacity:.6"></div><div class="dot" style="left:${X(p.b)}%;background:#8a857a" title="${esc(B.agent)} ${fmt(p.b, 1)}"></div><div class="dot" style="left:${X(p.a)}%;background:var(--accent)" title="${esc(teams[tested].name)} ${fmt(p.a, 1)}"></div></div><span class="v num ${up ? "up" : "down"}">${p.a - p.b >= 0 ? "+" : "−"}${fmt(Math.abs(p.a - p.b), 1)} · ${ordinal(p.bPlace)}→${ordinal(p.aPlace)}</span></div>`;
+          })
+          .join("");
+        $("ab").innerHTML = `<div class="ab-head">
+    <div><div class="ab-big num ${mean >= 0 ? "up" : "down"}">${mean >= 0 ? "+" : "−"}${fmt(Math.abs(mean), 2)}</div><span class="hint">points per world${Number.isFinite(ci) ? ` · 95% CI ±${fmt(ci, 2)}` : ""}</span></div>
+    <div class="hstat num"><b>${better}/${n}</b><span>worlds better</span></div>
+    <div class="hstat num"><b>${fmt(avg("bPlace"), 2)} → ${fmt(avg("aPlace"), 2)}</b><span>average place</span></div>
+    <div class="hstat num"><b>${fmt(100 * avg("bAlive"))}% → ${fmt(100 * avg("aAlive"))}%</b><span>agents alive</span></div>
+    <div class="hstat"><b style="font-size:16px">${identical ? "Identical" : sig ? (mean > 0 ? "Clearly better" : "Clearly worse") : "Not significant"}</b><span>paired t-test, 95%</span></div>
+  </div>${identical ? `<p class="hint" style="margin:0 0 10px">Every matched world ended with exactly the same scores, so the change never altered an outcome in these games. It may only matter in harsher settings (try <code>-set blightChance=0.2</code>).</p>` : ""}
+  <div class="legend" style="padding:0 0 8px"><span><i style="background:#8a857a;border-radius:50%"></i>${esc(B.agent)} (baseline)</span><span><i style="background:var(--accent);border-radius:50%"></i>${esc(teams[tested].name)}</span></div>${rows}`;
+      }
+
+      function renderResults(scenarioIndex) {
+        const sc = DATA.scenarios[scenarioIndex],
+          rows = sc.results || [];
+        if (!rows.length) {
+          $("resPanel").hidden = true;
+          return;
+        }
+        $("resPanel").hidden = false;
+        const tr = rows.find((r) => r.tested);
+        $("verdict").textContent = sc.verdict || "";
+        $("verdict").className = "verdict" + (tr && tr.rank === 1 ? "" : " neutral");
+        const byName = new Map(teams.map((t) => [t.name, t]));
+        const n = (v, d = 2) => (v === null || v === undefined ? "—" : fmt(v, d));
+        $("resTable").innerHTML =
+          `<tr><th>#</th><th>Team</th><th>Mean score</th><th>95% CI ±</th><th>Std dev</th><th>Min</th><th>Max</th><th>Avg rank</th><th>1st places</th><th>Alive</th><th>Exclusions</th><th>Stored food</th><th>Agent − team</th><th>Agent beat them</th></tr>` +
+          rows
+            .map((r) => {
+              const t = byName.get(r.team) || teams[0];
+              let diff = "—";
+              if (!r.tested && r.agentMinusTeam !== null) {
+                const sig =
+                  r.agentMinusTeamCI !== null &&
+                  (r.agentMinusTeamCI === 0
+                    ? r.agentMinusTeam !== 0
+                    : Math.abs(r.agentMinusTeam) > r.agentMinusTeamCI);
+                diff = `<span class="${r.agentMinusTeam >= 0 ? "up" : "down"}">${r.agentMinusTeam >= 0 ? "+" : "−"}${fmt(Math.abs(r.agentMinusTeam), 2)}</span>${r.agentMinusTeamCI !== null ? ` <span style="color:var(--faint)">±${fmt(r.agentMinusTeamCI, 2)}</span><span class="sig ${sig ? "yes" : "no"}">${sig ? "SIG" : "n.s."}</span>` : ""}`;
+              }
+              return `<tr class="${r.tested ? "tested" : ""}"><td class="num">${r.rank}</td><td><div class="who"><img class="av sm" src="${t.img}" style="--c:${t.color}" alt=""><b>${esc(r.team)}</b>${r.tested ? '<span class="tag">TESTED</span>' : ""}</div></td>
+      <td class="num"><b>${n(r.mean)}</b></td><td class="num">${n(r.ci95)}</td><td class="num">${n(r.sd)}</td><td class="num">${n(r.min)}</td><td class="num">${n(r.max)}</td><td class="num">${n(r.meanRank)}</td><td class="num">${r.firstPlaces}/${r.worlds}</td><td class="num">${fmt(100 * r.alive)}%</td><td class="num">${n(r.exclusions, 1)}</td><td class="num">${n(r.stored, 1)}</td><td class="num">${diff}</td><td class="num">${r.tested ? "—" : `${r.agentWins}/${r.worlds}`}</td></tr>`;
+            })
+            .join("");
+        $("resSub").textContent =
+          `the tester's evaluation over ${rows[0].worlds} world${rows[0].worlds > 1 ? "s" : ""} · "Agent − team" is paired by seed; SIG means significant at 95%`;
+      }
+
+      function renderH2H() {
+        $("h2hTitle").textContent = `${teams[tested].name} head to head`;
+        const rows = teams
+          .filter((t) => !t.tested)
+          .map((o) => {
+            const v = S.vs[tested][o.i],
+              n = v.w + v.d + v.l || 1;
+            const won = S.place.filter(
+              (_, w) => S.worlds[w].final[tested] > S.worlds[w].final[o.i],
+            ).length;
+            return `<div class="hrow"><div class="who"><img class="av sm" src="${o.img}" style="--c:${o.color}" alt="">${esc(o.name)}</div>
+      <div><div class="stack" title="${v.w} won, ${v.d} drawn, ${v.l} lost"><div style="width:${(100 * v.w) / n}%;background:var(--win)"></div><div style="width:${(100 * v.d) / n}%;background:var(--draw)"></div><div style="width:${(100 * v.l) / n}%;background:var(--loss)"></div></div></div>
+      <div class="res num"><b style="color:var(--text)">${won}/${S.worlds.length}</b> worlds · ${Math.round((100 * v.w) / n)}% days</div></div>`;
+          })
+          .join("");
+        $("h2h").innerHTML = rows;
+      }
+
+      function renderWorlds() {
+        $("worlds").innerHTML = S.worlds
+          .map((w, wi) => {
+            const order = teams
+              .map((t) => t.i)
+              .sort((a, b) => w.final[b] - w.final[a])
+              .slice(0, 3);
+            const heights = [46, 34, 26],
+              show = [1, 0, 2];
+            const pod = show
+              .map((k) =>
+                order[k] === undefined
+                  ? ""
+                  : `<div class="pl"><img class="av sm" src="${teams[order[k]].img}" style="--c:${teams[order[k]].color}" alt="" title="${esc(teams[order[k]].name)}"><div class="blk" style="height:${heights[k]}px;background:${["var(--gold)", "var(--silver)", "var(--bronze)"][k]}">${k + 1}</div></div>`,
+              )
+              .join("");
+            const p = S.place[wi][tested],
+              on = zoom && S.timeline[zoom[0]].w === wi;
+            return `<div class="wcard ${on ? "on" : ""}" data-w="${wi}"><div class="wt"><span>seed ${w.seed}</span><span>${ordinal(p)} for ${esc(teams[tested].name)}</span></div><div class="podium">${pod}</div><div class="wres num">${fmt(w.final[tested], 1)} pts · ${fmt(100 * w.alive[tested])}% alive</div></div>`;
+          })
+          .join("");
+        for (const el of $("worlds").querySelectorAll(".wcard"))
+          el.onclick = () => {
+            const wi = +el.dataset.w,
+              end = S.worldEnd[wi],
+              start = end - S.worlds[wi].days.length + 1;
+            zoom = zoom && zoom[0] === start ? null : [start, end];
+            if (zoom && (now < start || now > end)) now = end;
+            renderAll(false);
+          };
+      }
+
+      function renderClock() {
+        const tl = S.timeline[now];
+        $("clock").innerHTML =
+          `<b>seed ${S.worlds[tl.w].seed}</b> · month ${tl.month} · day ${tl.day}<br>day ${now + 1} of ${S.N}`;
+        $("scrub").value = now;
+      }
+
+      function renderAll(full = true) {
+        if (full) {
+          renderHero();
+          renderH2H();
+        }
+        renderChart();
+        renderLeaderboard();
+        renderReview();
+        renderWorlds();
+        renderClock();
+        renderSpeed();
+      }
+
+      function setNow(i) {
+        now = Math.max(0, Math.min(S.N - 1, i));
+        renderAll(false);
+      }
+
+      // Playback
+      let timer = null,
+        speed = 1;
+      const speeds = [1, 4, 16];
+      function tick() {
+        const end = zoom ? zoom[1] : S.N - 1;
+        if (now >= end) {
+          stop();
+          return;
+        }
+        setNow(now + Math.max(1, Math.round(speed * Math.max(1, S.N / 900))));
+      }
+      function stop() {
+        clearInterval(timer);
+        timer = null;
+        $("play").textContent = "▶";
+        $("play").setAttribute("aria-label", "Play");
+      }
+      $("play").onclick = () => {
+        if (timer) return stop();
+        const start = zoom ? zoom[0] : 0,
+          end = zoom ? zoom[1] : S.N - 1;
+        if (now >= end) now = start;
+        $("play").textContent = "❚❚";
+        $("play").setAttribute("aria-label", "Pause");
+        timer = setInterval(tick, 120);
+      };
+      $("speed").onclick = () => {
+        speed = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
+        $("speed").textContent = speed + "×";
+      };
+      $("scrub").oninput = (e) => setNow(+e.target.value);
+
+      function load(scenario) {
+        stop();
+        S = compute(DATA.scenarios[scenario]);
+        renderAB(scenario);
+        renderResults(scenario);
+        now = S.N - 1;
+        zoom = null;
+        $("scrub").max = S.N - 1;
+        renderAll(true);
+      }
+
+      $("notes").innerHTML =
+        `<b>How the rating works.</b> Every team starts at 1200. Each day, every pair of teams plays a duel on that day's score gain. The result is scaled by the margin, so edging a rival by a fraction counts for little and out-scoring it by a typical day's spread counts as a full win; ratings move by an Elo update (K = ${K_DAY}, shared across opponents). The W–D–L column counts plain wins, draws and losses. At the end of each world every pair plays one more game on final score (K = ${K_WORLD}), so finishing order matters more than any single day. Ratings carry over from world to world in seed order. <b>Score</b> is the tester's team mean, the same number as in the results table. Use the play button or the slider to replay the run; the leaderboard, review and head-to-head show the state at that moment.`;
+
+      renderWarning();
+      renderToolbar();
+      load(0);
+    </script>
+  </body>
+</html>

@@ -1,5 +1,0 @@
-turn,month,day,agent,plot,alive,food,mind,harvested,eaten,score,exclusions,error
-1,1,1,0,0,1,1,6,3,2,0,0,0
-1,1,1,1,0,1,1,6,3,2,0,0,0
-2,1,2,0,0,1,2,10,3,2,0,0,0
-2,1,2,1,0,1,2,10,3,2,0,0,0

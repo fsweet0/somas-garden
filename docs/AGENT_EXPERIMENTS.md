@@ -32,5 +32,40 @@ Each row represents one team in one completed world. Columns include the seed, t
 | `alive`, `alive_fraction`   | Team members still active at the **end of the final month**, as a count and a fraction of the original team size.                                       |
 | `stored_food`               | Carrots held by the team at the end of the final month.                                                                                                 |
 | `field_food`, `governments` | Carrots on fields and plots with a government at the end of the final month, across the **whole world**. The values repeat for each team in that world. |
+| `timeouts`                  | Decisions skipped for exceeding the time limit (only counted with `-allow-timeouts`).                                                                   |
 
 The default file is `.local/agent-experiments/<agent>/results.csv`. Choose another path with `-output path.csv`. A successful run replaces that file after all worlds finish. A failed run leaves any earlier file in place. Pass `-output -` to stream completed worlds to stdout as they finish.
+
+## Results table and summary CSV
+
+When the run finishes, the tester prints a results table for each setting combination: mean score with a 95% Student t interval, spread, average rank, first places, survival, exclusions, stored food and how often the tested agent beat each team. The closing verdict compares the tested agent with its nearest rival **seed by seed** (a paired t-test), which detects real differences that overlapping confidence intervals would hide. The same table is saved as `<name>-summary.csv` beside the results; its `agent_minus_team` and `agent_minus_team_ci95` columns hold the paired difference for every opponent.
+
+A decision that exceeds the time limit normally stops the run. Pass `-allow-timeouts` to let the engine skip that phase, as a hosted match would, and count it instead. Many skipped decisions usually mean the machine is busy: close other simulations and run again.
+
+## HTML report
+
+Every run also writes `<name>-report.html`: one self-contained file (data and images inlined) that opens offline in any browser.
+
+- **Results table** with the verdict, as printed in the terminal.
+- **Rating over the run.** Each team starts at 1200. Every day each pair of teams plays a duel on that day's score gain, scaled by the margin, and each world ends with a game on final score. Ratings carry across worlds. Press play or drag the slider to replay the run; the leaderboard, game review and head-to-head follow the chosen day.
+- **Game review.** Each team-day is graded with the same rules as `analytics/analyse.mjs` (brilliant to blunder), with accuracy, totals of breaches, sanctions, carrots given, hungry agent-days, blight exposure and deaths, and key moments with their causes.
+- **Head to head** against each opponent, **decision speed** per phase against the time budget, and a card per world.
+- A warning banner when decisions were skipped for the time limit.
+
+Pass `-report=false` to skip the report. The data behind it is saved as `<name>-report.json`.
+
+### Compare two versions
+
+Run the old version first, then pass its JSON to the new run:
+
+```sh
+python3 experiments/agenttest/run.py --strategy-dir teams/group-4 -- -agent-name Old -seeds 12 -output .local/old/results.csv
+python3 experiments/agenttest/run.py --strategy-dir path/to/new -- -agent-name New -seeds 12 \
+  -compare .local/old/results-report.json -output .local/new/results.csv
+```
+
+The new report gains a comparison panel: score difference per world, paired by seed, with its 95% interval and a significance verdict, plus changes in average place and survival. Use the same seeds and settings for both runs.
+
+### Per-day logs
+
+`-turn-logs <folder>` also writes the `analytics/turnlog` CSVs (`agents.csv`, `turns.csv`, `plots.csv`, `events.csv`) for every world into `<folder>/settingNN-seedS/`. They work with `node analytics/analyse.mjs <folder>/settingNN-seedS`.

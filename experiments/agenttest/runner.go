@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 	"unicode"
 
 	"selforg-garden/pkg/society"
@@ -33,6 +34,10 @@ type Config struct {
 	Sweep           map[string][]json.RawMessage
 	AgentParameters map[string]json.RawMessage // Reserved for a future strategy parameter adapter.
 	Output          string
+	AllowTimeouts   bool   // Count skipped phases instead of stopping, as a hosted match would.
+	Report          bool   `json:"-"` // Write <name>-report.html beside the CSV.
+	TurnLogs        string `json:"-"` // Folder for per-day turnlog CSVs; empty disables them.
+	Compare         string `json:"-"` // Earlier report JSON to compare against.
 }
 
 type configFile struct {
@@ -79,6 +84,10 @@ func Run(attach func(*society.World) (func(), error), args []string) error {
 	months := fs.Int("months", cfg.Settings.Months, "months per world")
 	plots := fs.Int("plots", cfg.Settings.Plots, "number of plots")
 	output := fs.String("output", cfg.Output, "CSV path; default is .local/agent-experiments/<agent>/results.csv; use - for stdout")
+	report := fs.Bool("report", true, "write an interactive HTML report beside the CSV (<name>-report.html)")
+	compare := fs.String("compare", "", "a previous run's <name>-report.json to compare against, matched by setting and seed")
+	turnLogs := fs.String("turn-logs", "", "also write per-day turnlog CSVs (turns.csv, agents.csv) for each world into this folder")
+	allowTimeouts := fs.Bool("allow-timeouts", false, "count decisions that exceed the time limit (the phase is skipped, as in a real match) instead of stopping the run")
 	fs.String("config", configPath, "JSON experiment configuration")
 	var sets, sweeps stringFlags
 	fs.Var(&sets, "set", "set any JSON-named game setting, e.g. dailyFood=3 (repeatable)")
@@ -103,6 +112,8 @@ func Run(attach func(*society.World) (func(), error), args []string) error {
 	cfg.Settings.Days, cfg.Settings.Months, cfg.Settings.Plots = *days, *months, *plots
 	cfg.Settings.Copies = cfg.OpponentCopies
 	cfg.Output = *output
+	cfg.AllowTimeouts = *allowTimeouts
+	cfg.Report, cfg.TurnLogs, cfg.Compare = *report, *turnLogs, *compare
 	cfg.Opponents = splitNonempty(*opponents)
 	if len(cfg.AgentParameters) > 0 {
 		return errors.New("agentParameters are reserved for a future strategy adapter; current runs vary game settings only")
@@ -146,14 +157,23 @@ func Run(attach func(*society.World) (func(), error), args []string) error {
 	if cfg.Output != "-" {
 		fmt.Fprintf(os.Stderr, "CSV: %s\n", cfg.Output)
 	}
-	return writeOutput(cfg.Output, func(out io.Writer) error {
+	groups := make([][]teamSummary, 0, combinations)
+	analytics := newReportData(cfg, teams)
+	if cfg.Compare != "" {
+		baseline, err := loadBaseline(cfg.Compare)
+		if err != nil {
+			return fmt.Errorf("compare: %w", err)
+		}
+		analytics.Baseline = baseline
+	}
+	err = writeOutput(cfg.Output, func(out io.Writer) error {
 		writer := csv.NewWriter(out)
 		fields, err := settingFields(cfg.Settings)
 		if err != nil {
 			return err
 		}
 		header := append([]string{"seed", "agent_name", "agent_copies", "team", "team_copies"}, fields...)
-		header = append(header, "mean_score", "alive", "alive_fraction", "exclusions", "stored_food", "field_food", "governments", "scenario")
+		header = append(header, "mean_score", "alive", "alive_fraction", "exclusions", "stored_food", "field_food", "governments", "scenario", "timeouts")
 		if err := writer.Write(header); err != nil {
 			return err
 		}
@@ -164,16 +184,33 @@ func Run(attach func(*society.World) (func(), error), args []string) error {
 			if err != nil {
 				return fmt.Errorf("scenario %d: %w", scenario+1, err)
 			}
+			worlds := make([][]teamResult, 0, cfg.Seeds)
 			for i := 0; i < cfg.Seeds; i++ {
 				seed := cfg.FirstSeed + int64(i)
 				world, err := society.New(settings, teams, seed)
+				var timeouts map[int]int
+				var recorder *dayRecorder
 				if err == nil {
-					err = playWorld(world, attach)
+					logs := ""
+					if cfg.TurnLogs != "" {
+						logs = filepath.Join(cfg.TurnLogs, fmt.Sprintf("setting%02d-seed%d", scenario+1, seed))
+					}
+					recorder = newDayRecorder(world, logs)
+					timeouts, err = playWorld(world, attach, cfg.AllowTimeouts, recorder)
+					if err == nil && recorder.err != nil {
+						err = fmt.Errorf("turn log: %w", recorder.err)
+					}
 				}
 				if err != nil {
 					return fmt.Errorf("scenario %d, seed %d: %w", scenario+1, seed, err)
 				}
-				if err := writeWorld(writer, world, cfg, label); err != nil {
+				results := worldResults(world)
+				for team, n := range timeouts {
+					results[team].Timeouts = n
+				}
+				worlds = append(worlds, results)
+				analytics.addWorld(label, seed, recorder, results)
+				if err := writeWorld(writer, world, results, cfg, label); err != nil {
 					return err
 				}
 				writer.Flush()
@@ -182,17 +219,60 @@ func Run(attach func(*society.World) (func(), error), args []string) error {
 				}
 				fmt.Fprintf(os.Stderr, "%s: setting %d/%d, seed %d complete\n", cfg.AgentName, scenario+1, combinations, seed)
 			}
+			groups = append(groups, summarize(label, worlds))
+			analytics.addResults(groups[len(groups)-1])
 		}
 		return nil
 	})
-}
-
-func playWorld(world *society.World, attach func(*society.World) (func(), error)) error {
-	closeRuntime, err := attach(world)
 	if err != nil {
 		return err
 	}
+	// Stdout carries the streamed CSV when -output is "-", so keep the table on stderr then.
+	table := io.Writer(os.Stdout)
+	if cfg.Output == "-" {
+		table = os.Stderr
+	}
+	if err := printSummary(table, cfg, cfg.Settings, groups); err != nil {
+		return err
+	}
+	if cfg.Output == "-" {
+		return nil
+	}
+	path := summaryPath(cfg.Output)
+	if err := writeOutput(path, func(out io.Writer) error { return writeSummaryCSV(out, groups) }); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "Summary CSV: %s\n", path)
+	if cfg.Report {
+		page := reportPath(cfg.Output)
+		if err := writeOutput(page, func(out io.Writer) error { return writeReport(out, analytics) }); err != nil {
+			return err
+		}
+		data := strings.TrimSuffix(page, ".html") + ".json"
+		if err := writeOutput(data, func(out io.Writer) error { return json.NewEncoder(out).Encode(analytics.withoutBaseline()) }); err != nil {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "Report: %s (data for -compare: %s)\n", page, data)
+	}
+	return nil
+}
+
+// isTimeout matches both the worker's and the engine's time-limit messages.
+func isTimeout(message string) bool {
+	return strings.Contains(message, "decision time limit") || strings.Contains(message, "decision time budget")
+}
+
+// playWorld runs one world to completion. With allowTimeouts, a decision that
+// exceeds the time limit is skipped by the engine and counted per team;
+// every other strategy error still stops the run.
+func playWorld(world *society.World, attach func(*society.World) (func(), error), allowTimeouts bool, rec *dayRecorder) (map[int]int, error) {
+	closeRuntime, err := attach(world)
+	if err != nil {
+		return nil, err
+	}
 	defer closeRuntime()
+	timeouts := map[int]int{}
+	tolerated := func(message string) bool { return allowTimeouts && isTimeout(message) }
 	// Some steps call several decisions. Remember the first failure even if a
 	// later callback would clear the agent's Error field before the step ends.
 	var decisionErr error
@@ -201,56 +281,53 @@ func playWorld(world *society.World, attach func(*society.World) (func(), error)
 			if decisionErr != nil {
 				return society.Decision{}
 			}
-			if v.Self.Error != "" {
+			// Self.Error repeats the previous decision's failure, which was
+			// already counted when it was returned.
+			if v.Self.Error != "" && !tolerated(v.Self.Error) {
 				decisionErr = fmt.Errorf("month %d day %d, agent %d: %s", v.Month, v.Day, v.Self.ID, v.Self.Error)
 				return society.Decision{}
 			}
+			start := time.Now()
 			action := decide(v)
+			if rec != nil {
+				rec.timeDecision(world.Agents[v.Self.ID].Team, v.Phase, time.Since(start), time.Duration(world.Settings.DecisionMS)*time.Millisecond)
+			}
 			if action.Error != "" {
-				decisionErr = fmt.Errorf("month %d day %d, %s, agent %d: %s", v.Month, v.Day, v.Phase, v.Self.ID, action.Error)
+				if tolerated(action.Error) {
+					timeouts[world.Agents[v.Self.ID].Team]++
+				} else {
+					decisionErr = fmt.Errorf("month %d day %d, %s, agent %d: %s", v.Month, v.Day, v.Phase, v.Self.ID, action.Error)
+				}
 			}
 			return action
 		}
 	}
 	for !world.Done {
 		if err := world.Step(); err != nil {
-			return err
+			return nil, err
+		}
+		if rec != nil {
+			rec.observe(world)
 		}
 		if decisionErr != nil {
-			return decisionErr
+			if isTimeout(decisionErr.Error()) {
+				decisionErr = fmt.Errorf("%w (rerun with -allow-timeouts to count skipped phases and continue)", decisionErr)
+			}
+			return nil, decisionErr
 		}
 		for id := range world.Deciders {
-			if message := world.Agents[id].Error; message != "" {
-				return fmt.Errorf("month %d day %d, %s, agent %d: %s", world.Month, world.Day, world.Phase, id, message)
+			if message := world.Agents[id].Error; message != "" && !tolerated(message) {
+				return nil, fmt.Errorf("month %d day %d, %s, agent %d: %s", world.Month, world.Day, world.Phase, id, message)
 			}
 		}
 	}
-	return nil
+	return timeouts, nil
 }
 
-func writeWorld(writer *csv.Writer, world *society.World, cfg Config, scenario string) error {
+func writeWorld(writer *csv.Writer, world *society.World, results []teamResult, cfg Config, scenario string) error {
 	settingValues, err := settingRecord(world.Settings)
 	if err != nil {
 		return err
-	}
-	type totals struct {
-		score                            float64
-		count, alive, exclusions, stored int
-	}
-	teams := make([]totals, len(world.Teams))
-	for _, month := range world.Months {
-		for _, result := range month.Teams {
-			teams[result.Team].score += result.Mean
-			teams[result.Team].exclusions += result.Exclusions
-		}
-	}
-	for _, agent := range world.Agents {
-		t := &teams[agent.Team]
-		t.count++
-		t.stored += agent.Food
-		if agent.Alive {
-			t.alive++
-		}
 	}
 	// Only endpoint field totals are needed. Copying a full replay snapshot
 	// would also duplicate and encode the complete final month's event log.
@@ -261,17 +338,17 @@ func writeWorld(writer *csv.Writer, world *society.World, cfg Config, scenario s
 			governments++
 		}
 	}
-	for i, t := range teams {
+	for _, t := range results {
 		record := []string{
 			strconv.FormatInt(world.Seed, 10), cfg.AgentName, strconv.Itoa(cfg.AgentCopies),
-			world.Teams[i].Name, strconv.Itoa(t.count),
+			t.Team, strconv.Itoa(t.Count),
 		}
 		record = append(record, settingValues...)
 		record = append(record,
-			number(t.score/float64(len(world.Months))),
-			strconv.Itoa(t.alive), number(float64(t.alive)/float64(t.count)),
-			strconv.Itoa(t.exclusions), strconv.Itoa(t.stored),
-			strconv.Itoa(fieldFood), strconv.Itoa(governments), scenario,
+			number(t.Score),
+			strconv.Itoa(t.Alive), number(float64(t.Alive)/float64(t.Count)),
+			strconv.Itoa(t.Exclusions), strconv.Itoa(t.Stored),
+			strconv.Itoa(fieldFood), strconv.Itoa(governments), scenario, strconv.Itoa(t.Timeouts),
 		)
 		if err := writer.Write(record); err != nil {
 			return err
